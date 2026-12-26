@@ -269,14 +269,15 @@ function openL(o){$('#app').classList.toggle('openL',o);$('#app').classList.remo
 function openR(){$('#app').classList.add('openR');$('#app').classList.remove('openL');insp()}
 /* Indikator di tab browser: titik biru berkedip saat bekerja, centang hijau saat selesai */
 var favEl=document.getElementById('fav'),favBase=decodeURIComponent(favEl.href.replace(/^data:image\/svg\+xml,/,'')),TT='RYONK · AI Workspace',tabTm=0,tabOn=false,tabState='idle';
-function setFav(badge){favEl.href='data:image/svg+xml,'+encodeURIComponent(badge?favBase.replace('</svg>',badge+'</svg>'):favBase)}
+function setFav(badge){var n=document.createElement('link');n.id='fav';n.rel='icon';n.type='image/svg+xml';n.href='data:image/svg+xml,'+encodeURIComponent(badge?favBase.replace('</svg>',badge+'</svg>'):favBase);var o=document.getElementById('fav');if(o)o.remove();document.head.appendChild(n);favEl=n}
 var BWORK=['<circle cx="50" cy="14" r="11" fill="#60a5fa" stroke="#fff" stroke-width="3"/>','<circle cx="50" cy="14" r="11" fill="#fff" stroke="#60a5fa" stroke-width="3"/>'],BDONE='<circle cx="50" cy="14" r="12" fill="#34d399" stroke="#fff" stroke-width="3"/><path d="M44 14l4 4 8-8" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>';
 function tabSet(st){clearInterval(tabTm);tabState=st;
  if(st==='work'){tabOn=false;(function tick(){setFav(BWORK[tabOn?1:0]);document.title=(tabOn?'○ ':'● ')+'RYONK · Berpikir…';tabOn=!tabOn})();tabTm=setInterval(function(){setFav(BWORK[tabOn?1:0]);document.title=(tabOn?'○ ':'● ')+'RYONK · Berpikir…';tabOn=!tabOn},650)}
  else if(st==='done'){setFav(BDONE);document.title='✓ Selesai · RYONK'}
  else{setFav('');document.title=TT}}
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&tabState==='done')tabSet('idle')});
-function setBusy(b){busy=b;$('#send').hidden=b;$('#stop').hidden=!b;face(b?'think':'');tabSet(b?'work':(document.hidden?'done':'idle'))}
+var tabT0=0,tabSeq=0;
+function setBusy(b){busy=b;$('#send').hidden=b;$('#stop').hidden=!b;face(b?'think':'');var q=++tabSeq;if(b){tabT0=Date.now();tabSet('work')}else{setTimeout(function(){if(q===tabSeq)tabSet(document.hidden?'done':'idle')},Math.max(0,1300-(Date.now()-tabT0)))}}
 /* ===== File: parsing, ZIP, bundle, Excel ===== */
 var DEF={html:'index.html',css:'style.css',js:'script.js',javascript:'script.js',json:'data.json',md:'README.md',markdown:'README.md',csv:'data.csv',svg:'gambar.svg',py:'main.py',python:'main.py',sql:'query.sql',ts:'main.ts',xml:'data.xml',yaml:'config.yml',yml:'config.yml',java:'Main.java',php:'index.php',kt:'Main.kt',lua:'script.lua',go:'main.go',rs:'main.rs',txt:'catatan.txt'};
 var MIME={html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',json:'application/json',md:'text/markdown',csv:'text/csv',svg:'image/svg+xml',xml:'application/xml'};
