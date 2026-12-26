@@ -134,7 +134,7 @@ function ask(c,sig){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(no
  var to=false,tm=setTimeout(function(){to=true;ctl.abort()},api.timeoutMs||60000);
  return token(sig).then(function(t){return fetch(api.chatEndpoint,{method:'POST',signal:sig,headers:{'Content-Type':'application/json'},body:payload(c,t)})}).then(function(r){
   if(r.status===429){var ra=+r.headers.get('Retry-After');return note('Batas permintaan tercapai.'+(ra>0?' Coba lagi dalam '+ra+' detik.':' Tunggu sebentar lalu coba lagi.'))}
-  if(r.status===502)return note('Worker gagal memproses permintaan AI.');if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
+  if(r.status===502)return r.json().catch(function(){return {}}).then(function(j){return note('Worker gagal memproses permintaan AI.'+(j.detail?' ('+String(j.detail).slice(0,160)+')':''))});if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
   return r.json().then(function(j){return typeof j.reply==='string'?{reply:j.reply}:note('Respons Worker tidak valid.')})
  }).catch(function(e){if(e.name==='AbortError'){if(to)return note('Waktu tunggu habis.');throw e}return note(e.message||'Koneksi gagal.')}).finally(function(){clearTimeout(tm)})}
 function reveal(txt){var rows=$('#msgs').querySelectorAll('.m.a .b'),b=rows[rows.length-1];if(!b||matchMedia('(prefers-reduced-motion:reduce)').matches)return;var i=0,st=Math.max(2,Math.ceil(txt.length/140));face('talk');(function f(){i+=st;rich(b,txt.slice(0,i));scr();if(i<txt.length)setTimeout(f,22);else{rich(b,txt);face('')}})()}
