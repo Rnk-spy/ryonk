@@ -31,8 +31,6 @@ The project is designed with a simple and accessible web-based experience.
 ```text
 ryonk/
 ├── index.html
-├── style.css
-├── script.js
 ├── config.js
 └── README.md
 ```
