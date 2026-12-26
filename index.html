@@ -53,6 +53,7 @@ textarea{flex:1;min-height:40px;max-height:160px;resize:none;border:0;background
 .card label{display:block;margin:12px 0 4px;font-size:.8rem;color:var(--mut)}.card textarea,.card input,.card select{width:100%;min-height:42px;padding:9px 12px;background:var(--glass);border:1px solid var(--line);border-radius:12px}.card textarea{min-height:110px;resize:vertical}.card select option{color:#111}
 .act{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}.act button{padding:10px 18px;border-radius:99px;border:1px solid var(--line)}.act .pr{background:var(--grad);border-color:transparent;color:#fff}
 .skel{height:160px;border-radius:12px;margin-top:12px;background:linear-gradient(90deg,var(--glass),var(--line),var(--glass));background-size:200% 100%;animation:sk 1.2s linear infinite}@keyframes sk{to{background-position:-200% 0}}.card .out img{width:100%;border-radius:12px;margin-top:12px}
+#ts{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:50}#ts:not(.show){height:0;overflow:hidden}
 #toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,16px);padding:10px 16px;border-radius:12px;background:var(--surf2);border:1px solid var(--line);opacity:0;pointer-events:none;transition:.25s;z-index:60}#toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -116,13 +117,13 @@ function insp(){var b=$('#insBody'),c=cur();b.textContent='';function h(t){b.app
  b.appendChild(el('div','mut',n+' pesan · '+w+' kata · mode '+S.mode+' · model '+S.model));
  h('Berkas');var fl=(c?c.messages.reduce(function(a,m){return a.concat(m.files||[])},[]):[]).concat(files.map(function(f){return f.name}));b.appendChild(el('div','mut',fl.length?fl.join(', '):'Belum ada lampiran.'));
  h('Preview');if(prev&&prev.html){var f=el('iframe');f.setAttribute('sandbox','allow-scripts');f.srcdoc=prev.html;b.appendChild(f)}else if(prev&&prev.img){var i=el('img');i.src=prev.img;i.alt='Preview';b.appendChild(i)}else b.appendChild(el('div','mut','Belum ada gambar atau HTML. Klik Preview di blok kode HTML, atau kirim gambar dari Image generator.'))}
-/* Turnstile */
-var wid,pend=null;
+/* Turnstile: widget baru dibuat tiap pesan, lalu dihapus */
 function tsReady(){return new Promise(function(res,rej){var n=0;(function p(){if(window.turnstile)return res();if(++n>100)return rej(new Error('Turnstile tidak dapat dimuat.'));setTimeout(p,100)})()})}
-function token(sig){return tsReady().then(function(){return new Promise(function(res,rej){
- if(wid===undefined)wid=turnstile.render('#ts',{sitekey:C.turnstileSiteKey,size:'invisible',execution:'execute',action:'chat',callback:function(t){pend&&pend.res(t)},'error-callback':function(){pend&&pend.rej(new Error('Verifikasi browser gagal.'))},'expired-callback':function(){pend&&pend.rej(new Error('Token kedaluwarsa.'))},'timeout-callback':function(){pend&&pend.rej(new Error('Verifikasi melewati batas waktu.'))}});
- var tm=setTimeout(function(){rej(new Error('Verifikasi melewati batas waktu.'))},30000);pend={res:function(t){clearTimeout(tm);res(t)},rej:function(e){clearTimeout(tm);rej(e)}};
- sig.addEventListener('abort',function(){clearTimeout(tm);rej(Object.assign(new Error('abort'),{name:'AbortError'}))},{once:true});try{turnstile.execute(wid)}catch(e){clearTimeout(tm);rej(e)}})})}
+function token(sig){return tsReady().then(function(){return new Promise(function(res,rej){var done=false,id,box=$('#ts');
+ function fin(f,v){if(done)return;done=true;clearTimeout(tm);box.classList.remove('show');try{turnstile.remove(id)}catch(e){}f(v)}
+ var tm=setTimeout(function(){fin(rej,new Error('Verifikasi melewati batas waktu.'))},45000);
+ sig.addEventListener('abort',function(){fin(rej,Object.assign(new Error('abort'),{name:'AbortError'}))},{once:true});
+ try{id=turnstile.render('#ts',{sitekey:C.turnstileSiteKey,action:'chat',appearance:'interaction-only','before-interactive-callback':function(){box.classList.add('show')},'after-interactive-callback':function(){box.classList.remove('show')},callback:function(t){fin(res,t)},'error-callback':function(){fin(rej,new Error('Verifikasi browser gagal.'))},'expired-callback':function(){fin(rej,new Error('Token kedaluwarsa.'))},'timeout-callback':function(){fin(rej,new Error('Verifikasi melewati batas waktu.'))}})}catch(e){fin(rej,e)}})})}
 var HINT={analysis:' Fokus menganalisis lampiran dan teks dengan teliti.',code:' Fokus coding: beri kode lengkap dan penjelasan singkat.',write:' Fokus menulis: gaya rapi dan enak dibaca.'};
 function payload(c,t){var src=c.messages.filter(function(m){return !m.note}).map(function(m){return {role:m.role,content:m.content}}),ms=[],tot=0;
  for(var i=src.length-1;i>=0;i--){var m=src[i];if(!m.content||m.content.length>8000||ms.length>=20||tot+m.content.length>24000)break;ms.unshift(m);tot+=m.content.length}
@@ -135,7 +136,7 @@ function ask(c,sig){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(no
   if(r.status===429){var ra=+r.headers.get('Retry-After');return note('Batas permintaan tercapai.'+(ra>0?' Coba lagi dalam '+ra+' detik.':' Tunggu sebentar lalu coba lagi.'))}
   if(r.status===502)return note('Worker gagal memproses permintaan AI.');if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
   return r.json().then(function(j){return typeof j.reply==='string'?{reply:j.reply}:note('Respons Worker tidak valid.')})
- }).catch(function(e){if(e.name==='AbortError'){if(to)return note('Waktu tunggu habis.');throw e}return note(e.message||'Koneksi gagal.')}).finally(function(){clearTimeout(tm);if(wid!==undefined&&window.turnstile)try{turnstile.reset(wid)}catch(e){}})}
+ }).catch(function(e){if(e.name==='AbortError'){if(to)return note('Waktu tunggu habis.');throw e}return note(e.message||'Koneksi gagal.')}).finally(function(){clearTimeout(tm)})}
 function reveal(txt){var rows=$('#msgs').querySelectorAll('.m.a .b'),b=rows[rows.length-1];if(!b||matchMedia('(prefers-reduced-motion:reduce)').matches)return;var i=0,st=Math.max(2,Math.ceil(txt.length/140));face('talk');(function f(){i+=st;rich(b,txt.slice(0,i));scr();if(i<txt.length)setTimeout(f,22);else{rich(b,txt);face('')}})()}
 function go(c){var ph=el('div','m a'),b=el('div','b'),col=el('div','col');b.innerHTML='<div class="dots"><span></span><span></span><span></span></div>';col.appendChild(b);var o=orb(30);o.className+=' think';ph.append(o,col);$('#msgs').appendChild(ph);scr();
  ctl=new AbortController();setBusy(true);
