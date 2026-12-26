@@ -268,19 +268,43 @@ function payload(c,t){var raw=c.messages.filter(function(m){return !m.note}),ms=
   if(m.role==='user'&&m.files&&m.files.length&&imgTot<3){var imgs=[];m.files.forEach(function(n){if(sessionData[n]&&imgTot<3){imgs.push(sessionData[n]);imgTot++}});if(imgs.length)obj.images=imgs}
   ms.unshift(obj);tot+=m.content.length}
  if(!ms.length||ms[ms.length-1].role!=='user')throw new Error('Pesan terlalu panjang atau tidak valid.');
- return JSON.stringify({model:S.model,mode:S.mode,system:((c.system||S.system)+(HINT[S.mode]||'')).slice(0,2000),messages:ms,turnstileToken:t})}
+ return JSON.stringify({model:S.model,mode:S.mode,stream:true,system:((c.system||S.system)+(HINT[S.mode]||'')).slice(0,2000),messages:ms,turnstileToken:t})}
 function note(t){return {reply:t,note:true}}
-function ask(c,sig){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(note('Belum ada API yang terhubung.'));if(!C.turnstileSiteKey)return Promise.resolve(note('Sitekey Turnstile belum dikonfigurasi.'));
- var to=false,tm=setTimeout(function(){to=true;ctl.abort()},api.timeoutMs||60000);
+function readSSE(r,onDelta){
+ var rd=r.body.getReader(),dec=new TextDecoder(),buf='',full='',trunc=false;
+ function pump(){return rd.read().then(function(x){
+  if(x.done)return {reply:full.trim(),truncated:trunc,streamed:true};
+  buf+=dec.decode(x.value,{stream:true});
+  var lines=buf.split('\n');buf=lines.pop()||'';
+  for(var i=0;i<lines.length;i++){
+   var ln=lines[i].trim();if(!ln||ln.indexOf('data:')!==0)continue;
+   var ds=ln.slice(5).trim();if(ds==='[DONE]')continue;
+   try{
+    var j=JSON.parse(ds),ch=j.choices&&j.choices[0];
+    var fin=(ch&&(ch.finish_reason||ch.finishReason))||j.finish_reason||'';
+    if(fin==='length'||fin==='max_tokens'||fin==='MAX_TOKENS')trunc=true;
+    var delta=typeof j.response==='string'?j.response:(ch&&ch.delta&&typeof ch.delta.content==='string'?ch.delta.content:'');
+    if(delta){full+=delta;onDelta(full)}
+   }catch(e){}
+  }
+  return pump();
+ })}
+ return pump();
+}
+function ask(c,sig,onDelta){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(note('Belum ada API yang terhubung.'));if(!C.turnstileSiteKey)return Promise.resolve(note('Sitekey Turnstile belum dikonfigurasi.'));
+ var to=false,tm=setTimeout(function(){to=true;ctl.abort()},api.timeoutMs||90000);
  return token(sig).then(function(t){return fetch(api.chatEndpoint,{method:'POST',signal:sig,headers:{'Content-Type':'application/json'},body:payload(c,t)})}).then(function(r){
   if(r.status===429){var ra=+r.headers.get('Retry-After');return note('Batas permintaan tercapai.'+(ra>0?' Coba lagi dalam '+ra+' detik.':' Tunggu sebentar lalu coba lagi.'))}
   if(r.status===502)return r.json().catch(function(){return {}}).then(function(j){return note('Worker gagal memproses permintaan AI.'+(j.detail?' ('+String(j.detail).slice(0,160)+')':''))});if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
+  var ct=(r.headers.get('Content-Type')||'').toLowerCase();
+  if(ct.indexOf('text/event-stream')>-1&&r.body&&onDelta)return readSSE(r,onDelta).then(function(res){return res.reply?res:note('Respons streaming kosong.')});
   return r.json().then(function(j){return typeof j.reply==='string'?{reply:j.reply,truncated:!!j.truncated}:note('Respons Worker tidak valid.')})
  }).catch(function(e){if(e.name==='AbortError'){if(to)return note('Waktu tunggu habis.');throw e}return note(e.message||'Koneksi gagal.')}).finally(function(){clearTimeout(tm)})}
-function reveal(txt){var rows=$('#msgs').querySelectorAll('.m.a .b'),b=rows[rows.length-1];if(!b||matchMedia('(prefers-reduced-motion:reduce)').matches)return;var i=0,st=Math.max(4,Math.ceil(txt.length/95));face('talk');(function f(){i+=st;rich(b,txt.slice(0,i));scr();if(i<txt.length)setTimeout(f,18);else{rich(b,txt);face('')}})()}
 function go(c){var ph=el('div','m a'),b=el('div','b'),col=el('div','col');b.innerHTML='<div class="dots"><span></span><span></span><span></span></div>';col.appendChild(b);var o=orb(30);o.className+=' think';ph.append(o,col);$('#msgs').appendChild(ph);scr();
  ctl=new AbortController();setBusy(true);
- ask(c,ctl.signal).then(function(a){c.messages.push({role:'assistant',content:a.reply,note:!!a.note,truncated:!!a.truncated});save();render();if(a.note)face('sad',2500);else reveal(a.reply)},function(e){c.messages.push({role:'assistant',content:e.name==='AbortError'?'Dihentikan.':e.message,note:true});save();render()}).finally(function(){setBusy(false);ctl=null})}
+ var raf=0,latest='',started=false;
+ function onDelta(txt){latest=txt;if(!started){started=true;o.className='orbf talk';face('talk')}if(raf)return;raf=requestAnimationFrame(function(){raf=0;rich(b,latest);scr()})}
+ ask(c,ctl.signal,onDelta).then(function(a){if(raf){cancelAnimationFrame(raf);raf=0}c.messages.push({role:'assistant',content:a.reply,note:!!a.note,truncated:!!a.truncated});save();render();if(a.note)face('sad',2500);else face('')},function(e){if(raf){cancelAnimationFrame(raf);raf=0}c.messages.push({role:'assistant',content:e.name==='AbortError'?(latest?latest+'\n\n*(dihentikan)*':'Dihentikan.'):e.message,note:e.name==='AbortError'&&latest?false:true});save();render()}).finally(function(){setBusy(false);ctl=null})}
 function send(text){text=(text||$('#in').value).trim();if((!text&&!files.length)||busy)return;
  var c=cur()||(function(){var n={id:uid(),title:'Percakapan baru',messages:[],system:S.system,created:Date.now()};S.convs.unshift(n);S.active=n.id;return n})();
  var full=text,names=files.map(function(f){return f.name}),tf=files.filter(function(f){return f.text!=null});
