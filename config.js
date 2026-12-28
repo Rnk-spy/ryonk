@@ -31,7 +31,7 @@ window.RYONK_CONFIG = {
     chatEndpoint: isLocalDevelopment ? chatEndpoints.development : chatEndpoints.production,
     turnstileCheckEndpoint: isLocalDevelopment ? "http://127.0.0.1:8787/api/turnstile-check" : "",
     chatUnavailableReason: isLocalDevelopment ? "" : "URL Worker production belum dikonfigurasi",
-    imageEndpoint: "",
+    imageEndpoint: "https://ryonk-image-api.ryonk.workers.dev/api/image",
     mediaEndpoint: "",
     timeoutMs: 60000
   },
