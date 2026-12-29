@@ -39,15 +39,19 @@ window.RYONK_CONFIG = {
     { id: "ryonk-fast", label: "Fast · GLM 4.7" },
     { id: "ryonk-balanced", label: "Balanced · Gemma 4" },
     { id: "ryonk-deep", label: "Deep · GPT-OSS 120B" },
+    { id: "ryonk-deepseek", label: "DeepSeek V4.1 Flash" },
+    { id: "ryonk-nemotron", label: "Nemotron 3 120B" },
     { id: "ryonk-gptoss", label: "GPT-OSS 120B (reasoning)" },
     { id: "ryonk-gptoss20", label: "GPT-OSS 20B" },
     { id: "ryonk-qwen", label: "Qwen 3.8 27B" },
     { id: "ryonk-llama70", label: "Llama 3.3 70B" },
+    { id: "ryonk-llama8", label: "Llama 3.1 8B (irit)" },
     { id: "ryonk-granite", label: "Granite Micro (super irit)" },
     { id: "ryonk-coder", label: "Qwen Coder 32B" },
     { id: "ryonk-sealion", label: "SEA-LION (Indonesia)" },
     { id: "ryonk-scout", label: "Llama 4 Scout" },
-    { id: "ryonk-mistral", label: "Mistral Small 3.1" }
+    { id: "ryonk-mistral", label: "Mistral Small 3.1" },
+    { id: "ryonk-vision11", label: "Llama 3.2 11B Vision" }
   ],
   modes: [
     { id: "chat", label: "Chat" },
