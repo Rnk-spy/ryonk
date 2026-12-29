@@ -463,13 +463,13 @@ function token(sig){return tsReady().then(function(){return new Promise(function
 var FILEHINT='Kalau pengguna minta dibuatkan file, web, atau aplikasi: tulis TIAP file dalam blok kode terpisah dan taruh nama file di baris pembuka blok, contoh ```html index.html, ```css style.css, ```js script.js. Hubungkan antar file memakai nama itu. Spreadsheet = ```csv data.csv (baris pertama header, rumus diawali =). Antarmuka RYONK sudah otomatis membuat tombol Unduh ZIP dari semua blok kode yang punya nama file: kalau pengguna minta dijadikan ZIP, JANGAN pernah bilang tidak bisa — langsung tulis tiap file terpisah lalu arahkan pengguna klik tombol "Unduh ZIP" di bawah pesan. Beri 1-2 kalimat penjelasan di luar blok. ';
 var STYLE={santai:' Gaya: santai, pakai "kamu" dan bahasa sehari-hari.',formal:' Gaya: formal dan sopan.',ringkas:' Gaya: sangat ringkas, langsung ke inti.',detail:' Gaya: detail dan terstruktur dengan langkah-langkah.'};
 var HINT={analysis:' Fokus menganalisis lampiran dan teks dengan teliti.',code:' Fokus coding: beri kode lengkap dan penjelasan singkat.',write:' Fokus menulis: gaya rapi dan enak dibaca.'};
-function payload(c,t){var raw=c.messages.filter(function(m){return !m.note}),ms=[],tot=0,imgTot=0;
+function payload(c,t,noStream){var raw=c.messages.filter(function(m){return !m.note}),ms=[],tot=0,imgTot=0;
  for(var i=raw.length-1;i>=0;i--){var m=raw[i];if(!m.content)continue;var txt=m.content.length>8000?'[bagian awal dipotong]\n'+m.content.slice(-7900):m.content;if(ms.length>=20||tot+txt.length>24000)break;
   var obj={role:m.role,content:txt};
   if(m.role==='user'&&m.files&&m.files.length&&imgTot<3){var imgs=[];m.files.forEach(function(n){if(sessionData[n]&&imgTot<3){imgs.push(sessionData[n]);imgTot++}});if(imgs.length)obj.images=imgs}
   ms.unshift(obj);tot+=txt.length}
  if(!ms.length||ms[ms.length-1].role!=='user')throw new Error('Pesan terlalu panjang atau tidak valid.');
- return JSON.stringify({model:S.model,mode:S.mode,stream:true,system:(FILEHINT+(c.system||S.system)+(STYLE[S.style]||'')+(HINT[S.mode]||'')).slice(0,2000),messages:ms,turnstileToken:t})}
+ return JSON.stringify({model:S.model,mode:S.mode,stream:!noStream,system:(FILEHINT+(c.system||S.system)+(STYLE[S.style]||'')+(HINT[S.mode]||'')).slice(0,2000),messages:ms,turnstileToken:t})}
 function note(t){return {reply:t,note:true}}
 function readSSE(r,onDelta){
  var rd=r.body.getReader(),dec=new TextDecoder(),buf='',full='',trunc=false;
@@ -498,7 +498,7 @@ function ask(c,sig,onDelta,resetTm){var api=C.api;if(!api.chatEndpoint)return Pr
   if(r.status===502)return r.json().catch(function(){return {}}).then(function(j){return note('Worker gagal memproses permintaan AI.'+(j.detail?' ('+String(j.detail).slice(0,160)+')':''))});if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
   var ct=(r.headers.get('Content-Type')||'').toLowerCase();
   var rt=r.headers.get('X-Ryonk-Route');if(rt&&(S.mode==='auto'||S.model==='auto')){var rp=rt.split(':');if(rp.length===2)toast('⚡ Auto → '+rp[0]+' · '+rp[1].replace('ryonk-',''))}
-  if(ct.indexOf('text/event-stream')>-1&&r.body&&onDelta)return readSSE(r,onDelta).then(function(res){return res.reply?res:note('Respons streaming kosong.')});
+  if(ct.indexOf('text/event-stream')>-1&&r.body&&onDelta)return readSSE(r,onDelta).then(function(res){if(res.reply)return res;return note('Respons model kosong (kemungkinan kehabisan token thinking atau terlalu panjang). Coba ganti model ke Auto / Qwen Coder 32B.')});
   return r.json().then(function(j){if(typeof j.reply==='string'){if((S.mode==='auto'||S.model==='auto')&&j.autoMode&&j.autoModel)toast('⚡ Auto → '+j.autoMode+' · '+String(j.autoModel).replace('ryonk-',''));return {reply:j.reply,truncated:!!j.truncated}}return note('Respons Worker tidak valid.')})
  }).catch(function(e){if(e.name==='AbortError')throw e;return note(e.message||'Koneksi gagal.')})}
 function go(c){var ph=el('div','m a'),b=el('div','b'),col=el('div','col');b.innerHTML='<div class="dots"><span></span><span></span><span></span></div>';col.appendChild(b);var o=orb(30);o.className+=' think';ph.append(o,col);$('#msgs').appendChild(ph);scr();
@@ -509,6 +509,8 @@ function go(c){var ph=el('div','m a'),b=el('div','b'),col=el('div','col');b.inne
  function onDelta(txt){latest=txt;resetTm();if(!started){started=true;o.className='orbf talk';face('talk')}if(raf)return;raf=requestAnimationFrame(function(){raf=0;rich(b,latest);scr()})}
  ask(c,ctl.signal,onDelta,resetTm).then(function(a){clearTimeout(tm);if(raf){cancelAnimationFrame(raf);raf=0}c.messages.push({role:'assistant',content:a.reply,note:!!a.note,truncated:!!a.truncated});if(!a.note&&c.userFiles)Object.keys(mapOf(a.reply)).forEach(function(n){delete c.userFiles[n]});if(c.pv&&!a.note){var nm=c.messages[c.messages.length-1];nm.vers=c.pv.concat([a.reply]);nm.vi=nm.vers.length-1}c.pv=null;save();render();if(a.note)face('sad',2500);else{face('');autoOpenPanel(a.reply)}},function(e){clearTimeout(tm);if(raf){cancelAnimationFrame(raf);raf=0}var keep=latest.trim();if(keep){c.messages.push({role:'assistant',content:keep,note:false,truncated:true});toast(to?'Koneksi melambat — kode yang sudah masuk disimpan. Klik Lanjutkan ↻.':'Dihentikan — kode disimpan.')}else{c.messages.push({role:'assistant',content:e.name==='AbortError'?(to?'Waktu tunggu habis.':'Dihentikan.'):e.message,note:true})}save();render()}).finally(function(){clearTimeout(tm);setBusy(false);ctl=null})}
 function send(text){text=(text||$('#in').value).trim();if(/^\//.test(text)&&!files.length&&runSlash(text))return;if((!text&&!files.length)||busy)return;
+ var tf0=files.filter(function(f){return f.text!=null});
+ if(tf0.length&&/\bzip\b/i.test(text)&&text.length<40){var zm={};tf0.forEach(function(f){zm[f.name]=f.text});var c0=ensureConv();c0.userFiles=c0.userFiles||{};Object.keys(zm).forEach(function(n){c0.userFiles[n]=zm[n]});files=[];fl();$('#in').value='';fit();save();render();zipDl(zm,'ryonk-files');toast('⚡ Langsung di-ZIP! ('+Object.keys(zm).length+' file)');return}
  var c=cur()||(function(){var n={id:uid(),title:'Percakapan baru',messages:[],system:S.system,created:Date.now()};S.convs.unshift(n);S.active=n.id;return n})();
  var full=text,names=files.map(function(f){return f.name}),tf=files.filter(function(f){return f.text!=null});
  if(tf.length){var room=Math.max(400,Math.floor((7800-text.length-80*tf.length)/tf.length));tf.forEach(function(f){full+='\n\n[Lampiran: '+f.name+(f.text.length>room?' (dipotong)':'')+']\n```\n'+f.text.slice(0,room)+'\n```'})}
