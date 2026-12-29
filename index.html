@@ -252,11 +252,16 @@ function blocks(box,txt){
   var p=el('p');p.innerHTML=pl.map(inl).join('<br>');box.appendChild(p);
  }
 }
+function normFences(t){
+ return String(t||'').replace(/`{4,}/g,'```').replace(/```([a-z0-9._-]*)[ \t]*\n+```[ \t]*\n+(?=(?:html|css|js|javascript|json|python|py|sql|xml|svg)\b|<!doctype|<html)/gi,'```$1\n').replace(/```[ \t]*\n+[ \t]*(html|css|js|javascript|svg)\s*\n(<!doctype|<html)/gi,'```$1\n$2');
+}
 function rich(box,txt){
  box.textContent='';
- String(txt).split(/```/).forEach(function(part,i){
+ normFences(txt).split(/```/).forEach(function(part,i){
   if(i%2){
-   var nl=part.indexOf('\n'),info=(nl>-1?part.slice(0,nl):'').trim(),code=nl>-1?part.slice(nl+1):part,fi=fileInfo(info,code),lang=fi?fi.lang:info.split(/[\s:]+/)[0].toLowerCase();
+   var nl=part.indexOf('\n'),info=(nl>-1?part.slice(0,nl):'').trim(),code=nl>-1?part.slice(nl+1):part;
+   if(!code.trim())return;
+   var fi=fileInfo(info,code),lang=fi?fi.lang:info.split(/[\s:]+/)[0].toLowerCase();
    var nlines=code.replace(/\n$/,'').split('\n').length;
    if(!NOCARD&&fi&&nlines>14&&/^(html|svg|css|js|javascript|csv|md|markdown|json|py|python|php|java|kt|go|rs|ts|sql|xml|yml|yaml|lua)$/.test(fi.lang)){
     var cd0=el('div','acard'),ai=el('span','ai');ai.innerHTML='<svg class="ic" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4"/></svg>';var at=el('div','at');at.append(el('b',null,fi.name),el('span',null,fi.lang.toUpperCase()+' · '+nlines+' baris'));
@@ -344,7 +349,7 @@ function fileInfo(info,code){var tk=info.split(/[\s:]+/).filter(Boolean),lang=(t
  if(!name){var m=String(code).match(/^\s*(?:<!--|\/\/|\/\*|#)\s*(?:file|filename|nama)\s*:\s*([\w.\-\/]+)/i);if(m){name=m[1];ex=true}}
  if(!name){name=DEF[lang];if(!name)return null}
  return {lang:lang,name:cleanName(name),explicit:ex}}
-function parseBlocks(txt){var out=[];String(txt).split(/```/).forEach(function(part,i){if(i%2){var nl=part.indexOf('\n'),info=(nl>-1?part.slice(0,nl):'').trim(),code=nl>-1?part.slice(nl+1):part,fi=fileInfo(info,code);if(fi)out.push({lang:fi.lang,name:fi.name,code:code.replace(/\n$/,''),explicit:fi.explicit})}});return out}
+function parseBlocks(txt){var out=[];normFences(txt).split(/```/).forEach(function(part,i){if(i%2){var nl=part.indexOf('\n'),info=(nl>-1?part.slice(0,nl):'').trim(),code=nl>-1?part.slice(nl+1):part;if(!code.trim())return;var fi=fileInfo(info,code);if(fi)out.push({lang:fi.lang,name:fi.name,code:code.replace(/\n$/,''),explicit:fi.explicit})}});return out}
 function mapOf(txt){var m={};parseBlocks(txt).forEach(function(f){m[f.name]=f.code});return m}
 function projectFiles(c){var m={};if(!c)return m;c.messages.forEach(function(x){if(x.role==='assistant'&&!x.note)parseBlocks(x.content).forEach(function(f){m[f.name]=f.code})});var u=c.userFiles||{};Object.keys(u).forEach(function(n){m[n]=u[n]});return m}
 function isHtmlName(n){return /\.html?$/i.test(n)}
