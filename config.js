@@ -43,7 +43,6 @@ window.RYONK_CONFIG = {
     { id: "ryonk-gptoss20", label: "GPT-OSS 20B" },
     { id: "ryonk-qwen", label: "Qwen 3.8 27B" },
     { id: "ryonk-llama70", label: "Llama 3.3 70B" },
-    { id: "ryonk-llama8", label: "Llama 3.1 8B (cepat)" },
     { id: "ryonk-granite", label: "Granite Micro (super irit)" },
     { id: "ryonk-coder", label: "Qwen Coder 32B" },
     { id: "ryonk-sealion", label: "SEA-LION (Indonesia)" },
