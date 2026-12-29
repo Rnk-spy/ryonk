@@ -61,6 +61,7 @@ a{color:var(--a);text-decoration:underline;text-underline-offset:2px}
 .tools .warn{color:var(--warn)}.tools .warn:hover{color:var(--ink)}
 .tools .dg:hover{color:var(--err)}
 .dots span{display:inline-block;width:7px;height:7px;margin:10px 3px;border-radius:50%;background:var(--a);animation:pl 1s infinite}.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}@keyframes pl{50%{opacity:.25;transform:scale(.7)}}
+.wstat{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--mut);margin:4px 0 8px;min-height:24px}.wstat .dots{display:inline-flex;align-items:center}.wstat .dots span{width:6px;height:6px;margin:0 2px}.wstat .wtxt{color:var(--ink);opacity:.9}.wstat .wtm{font:.72rem ui-monospace,monospace;opacity:.7;margin-left:auto}
 .files{position:fixed;z-index:19;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 74px);width:calc(100% - 20px);max-width:860px;display:flex;gap:6px;flex-wrap:wrap}
 .fc{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;background:var(--surf);border:1px solid var(--line);font-size:.78rem;backdrop-filter:blur(10px)}.fc.img{padding:4px 8px 4px 4px;border-radius:12px}.fc img{width:30px;height:30px;object-fit:cover;border-radius:7px;cursor:pointer}.fc button{color:var(--mut);padding:0 2px}.fc button:hover{color:var(--err)}
 .comp{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:calc(100% - 20px);max-width:860px;display:flex;align-items:flex-end;gap:4px;padding:6px;border-radius:26px;background:var(--surf);border:1px solid var(--line);backdrop-filter:blur(14px);transition:border-color .2s,box-shadow .2s}.comp:focus-within{border-color:var(--p);box-shadow:0 0 0 3px rgba(167,139,250,.15)}
@@ -492,25 +493,40 @@ function readSSE(r,onDelta){
  })}
  return pump();
 }
-function ask(c,sig,onDelta,resetTm){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(note('Belum ada API yang terhubung.'));if(!C.turnstileSiteKey)return Promise.resolve(note('Sitekey Turnstile belum dikonfigurasi.'));
- return token(sig).then(function(t){if(resetTm)resetTm();return fetch(api.chatEndpoint,{method:'POST',signal:sig,headers:{'Content-Type':'application/json'},body:payload(c,t)})}).then(function(r){
+function ask(c,sig,onDelta,resetTm,onStatus){var api=C.api;if(!api.chatEndpoint)return Promise.resolve(note('Belum ada API yang terhubung.'));if(!C.turnstileSiteKey)return Promise.resolve(note('Sitekey Turnstile belum dikonfigurasi.'));
+ if(onStatus)onStatus('Memverifikasi browser (Turnstile)…');
+ return token(sig).then(function(t){if(resetTm)resetTm();if(onStatus)onStatus('Menghubungi Worker & memilih model…');return fetch(api.chatEndpoint,{method:'POST',signal:sig,headers:{'Content-Type':'application/json'},body:payload(c,t)})}).then(function(r){
   if(r.status===429){var ra=+r.headers.get('Retry-After');return note('Batas permintaan tercapai.'+(ra>0?' Coba lagi dalam '+ra+' detik.':' Tunggu sebentar lalu coba lagi.'))}
   if(r.status===502)return r.json().catch(function(){return {}}).then(function(j){return note('Worker gagal memproses permintaan AI.'+(j.detail?' ('+String(j.detail).slice(0,160)+')':''))});if(!r.ok)return note('Worker merespons HTTP '+r.status+'.');
   var ct=(r.headers.get('Content-Type')||'').toLowerCase();
-  var rt=r.headers.get('X-Ryonk-Route');if(rt&&(S.mode==='auto'||S.model==='auto')){var rp=rt.split(':');if(rp.length===2)toast('⚡ Auto → '+rp[0]+' · '+rp[1].replace('ryonk-',''))}
+  var rt=r.headers.get('X-Ryonk-Route');if(rt){var rp=rt.split(':');if(rp.length===2){if(onStatus)onStatus('⚡ '+rp[0]+' · '+rp[1].replace('ryonk-','')+' · menunggu token…');if(S.mode==='auto'||S.model==='auto')toast('⚡ Auto → '+rp[0]+' · '+rp[1].replace('ryonk-',''))}}
   if(ct.indexOf('text/event-stream')>-1&&r.body&&onDelta)return readSSE(r,onDelta).then(function(res){if(res.reply)return res;return note('Respons model kosong (kemungkinan kehabisan token thinking atau terlalu panjang). Coba ganti model ke Auto / Qwen Coder 32B.')});
   return r.json().then(function(j){if(typeof j.reply==='string'){if((S.mode==='auto'||S.model==='auto')&&j.autoMode&&j.autoModel)toast('⚡ Auto → '+j.autoMode+' · '+String(j.autoModel).replace('ryonk-',''));return {reply:j.reply,truncated:!!j.truncated}}return note('Respons Worker tidak valid.')})
  }).catch(function(e){if(e.name==='AbortError')throw e;return note(e.message||'Koneksi gagal.')})}
-function go(c){var ph=el('div','m a'),b=el('div','b'),col=el('div','col');b.innerHTML='<div class="dots"><span></span><span></span><span></span></div>';col.appendChild(b);var o=orb(30);o.className+=' think';ph.append(o,col);$('#msgs').appendChild(ph);scr();
+function streamLabel(txt){
+ var parts=String(txt).split(/```/);
+ if(parts.length%2===0){
+  var last=parts[parts.length-1],nl=last.indexOf('\n'),info=(nl>-1?last.slice(0,nl):last).trim(),code=nl>-1?last.slice(nl+1):'';
+  var nm=(info.split(/[\s:]+/)[1]||info.split(/[\s:]+/)[0]||'kode').slice(0,28);
+  var lines=code?code.split('\n').length:1;
+  return 'Menulis '+nm+' · '+lines+' baris…';
+ }
+ var wc=String(txt).trim().split(/\s+/).filter(Boolean).length;
+ return 'Menulis jawaban · '+wc+' kata…';
+}
+function go(c){var ph=el('div','m a'),col=el('div','col'),ws=el('div','wstat'),wtxt=el('span','wtxt','Menyiapkan permintaan…'),wtm=el('span','wtm','0d'),b=el('div','b');
+ ws.innerHTML='<span class="dots"><span></span><span></span><span></span></span>';ws.append(wtxt,wtm);col.append(ws,b);var o=orb(30);o.className+=' think';ph.append(o,col);$('#msgs').appendChild(ph);scr();
  ctl=new AbortController();setBusy(true);
- var raf=0,latest='',started=false,to=false,tm=0,idleMs=Math.max(60000,(C.api&&C.api.timeoutMs)||60000);
+ var raf=0,latest='',started=false,to=false,tm=0,t0=Date.now(),idleMs=Math.max(60000,(C.api&&C.api.timeoutMs)||60000);
+ var tick=setInterval(function(){wtm.textContent=Math.floor((Date.now()-t0)/1000)+'d'},1000);
+ function setStat(s){wtxt.textContent=s}
  function resetTm(){clearTimeout(tm);tm=setTimeout(function(){to=true;ctl&&ctl.abort()},idleMs)}
  resetTm();
- function onDelta(txt){latest=txt;resetTm();if(!started){started=true;o.className='orbf talk';face('talk')}if(raf)return;raf=requestAnimationFrame(function(){raf=0;rich(b,latest);scr()})}
- ask(c,ctl.signal,onDelta,resetTm).then(function(a){clearTimeout(tm);if(raf){cancelAnimationFrame(raf);raf=0}c.messages.push({role:'assistant',content:a.reply,note:!!a.note,truncated:!!a.truncated});if(!a.note&&c.userFiles)Object.keys(mapOf(a.reply)).forEach(function(n){delete c.userFiles[n]});if(c.pv&&!a.note){var nm=c.messages[c.messages.length-1];nm.vers=c.pv.concat([a.reply]);nm.vi=nm.vers.length-1}c.pv=null;save();render();if(a.note)face('sad',2500);else{face('');autoOpenPanel(a.reply)}},function(e){clearTimeout(tm);if(raf){cancelAnimationFrame(raf);raf=0}var keep=latest.trim();if(keep){c.messages.push({role:'assistant',content:keep,note:false,truncated:true});toast(to?'Koneksi melambat — kode yang sudah masuk disimpan. Klik Lanjutkan ↻.':'Dihentikan — kode disimpan.')}else{c.messages.push({role:'assistant',content:e.name==='AbortError'?(to?'Waktu tunggu habis.':'Dihentikan.'):e.message,note:true})}save();render()}).finally(function(){clearTimeout(tm);setBusy(false);ctl=null})}
+ function onDelta(txt){latest=txt;resetTm();if(!started){started=true;o.className='orbf talk';face('talk')}setStat(streamLabel(txt));if(raf)return;raf=requestAnimationFrame(function(){raf=0;rich(b,latest);scr()})}
+ ask(c,ctl.signal,onDelta,resetTm,setStat).then(function(a){clearTimeout(tm);clearInterval(tick);if(raf){cancelAnimationFrame(raf);raf=0}c.messages.push({role:'assistant',content:a.reply,note:!!a.note,truncated:!!a.truncated});if(!a.note&&c.userFiles)Object.keys(mapOf(a.reply)).forEach(function(n){delete c.userFiles[n]});if(c.pv&&!a.note){var nm=c.messages[c.messages.length-1];nm.vers=c.pv.concat([a.reply]);nm.vi=nm.vers.length-1}c.pv=null;save();render();if(a.note)face('sad',2500);else{face('');autoOpenPanel(a.reply)}},function(e){clearTimeout(tm);clearInterval(tick);if(raf){cancelAnimationFrame(raf);raf=0}var keep=latest.trim();if(keep){c.messages.push({role:'assistant',content:keep,note:false,truncated:true});toast(to?'Koneksi melambat — kode yang sudah masuk disimpan. Klik Lanjutkan ↻.':'Dihentikan — kode disimpan.')}else{c.messages.push({role:'assistant',content:e.name==='AbortError'?(to?'Waktu tunggu habis.':'Dihentikan.'):e.message,note:true})}save();render()}).finally(function(){clearTimeout(tm);clearInterval(tick);setBusy(false);ctl=null})}
 function send(text){text=(text||$('#in').value).trim();if(/^\//.test(text)&&!files.length&&runSlash(text))return;if((!text&&!files.length)||busy)return;
  var tf0=files.filter(function(f){return f.text!=null});
- if(tf0.length&&/\bzip\b/i.test(text)&&text.length<40){var zm={};tf0.forEach(function(f){zm[f.name]=f.text});var c0=ensureConv();c0.userFiles=c0.userFiles||{};Object.keys(zm).forEach(function(n){c0.userFiles[n]=zm[n]});files=[];fl();$('#in').value='';fit();save();render();zipDl(zm,'ryonk-files');toast('⚡ Langsung di-ZIP! ('+Object.keys(zm).length+' file)');return}
+ if(tf0.length&&/\bzip\b/i.test(text)&&text.length<90){var zm={},nmM=text.match(/(?:nama|namain|namanya|judul)\s+([a-z0-9 _.-]+)/i),zname=nmM?nmM[1].trim().replace(/[^\w.-]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase():'ryonk-files';tf0.forEach(function(f){zm[f.name]=f.text});var c0=ensureConv();c0.userFiles=c0.userFiles||{};Object.keys(zm).forEach(function(n){c0.userFiles[n]=zm[n]});files=[];fl();$('#in').value='';fit();save();render();zipDl(zm,zname||'ryonk-files');toast('⚡ Langsung di-ZIP: '+(zname||'ryonk-files')+'.zip ('+Object.keys(zm).length+' file)');return}
  var c=cur()||(function(){var n={id:uid(),title:'Percakapan baru',messages:[],system:S.system,created:Date.now()};S.convs.unshift(n);S.active=n.id;return n})();
  var full=text,names=files.map(function(f){return f.name}),tf=files.filter(function(f){return f.text!=null});
  if(tf.length){var room=Math.max(400,Math.floor((7800-text.length-80*tf.length)/tf.length));tf.forEach(function(f){full+='\n\n[Lampiran: '+f.name+(f.text.length>room?' (dipotong)':'')+']\n```\n'+f.text.slice(0,room)+'\n```'})}
