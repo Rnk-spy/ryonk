@@ -1,88 +1,34 @@
-# RYONK — Intelligence Meets Creativity
+# RYONK AI Workspace
 
-**RYONK** is a web-based AI assistant project designed to bring intelligence and creativity together in one place.
+Workspace AI satu halaman: chat dengan banyak model, buat web dan file (preview Tampilan/Kode, unduh ZIP),
+analisis file dan gambar, generate gambar, dan ubah audio jadi teks. Tanpa login, riwayat tersimpan di browser.
 
-🌐 **Live Website:** https://rnk-spy.github.io/ryonk/  
-📦 **Repository:** https://github.com/Rnk-spy/ryonk
+Alamat: https://ryonk.pages.dev
 
-## ✨ Overview
+## Isi repo
+| File | Fungsi |
+|---|---|
+| `index.html` | Seluruh aplikasi (tampilan dan logika) |
+| `config.js` | Alamat Worker, sitekey Turnstile, dan daftar model/mode |
+| `manifest.webmanifest`, `sw.js`, `icon-*.png` | Agar bisa dipasang di layar utama HP/PC (PWA) |
 
-RYONK is a lightweight web application with an AI assistant interface and configurable AI integration.
+## Fitur
+- **Chat** multi-model, mode Auto/Chat/Analisis/Coding/Menulis, jawaban bertahap (streaming), Lanjutkan, Ulangi dengan versi jawaban.
+- **Berkas dan preview:** kartu file, panel Tampilan/Kode seperti Claude, edit, ZIP, buat file sendiri.
+- **Lampiran:** teks/kode, gambar (paste Ctrl+V atau drag-drop), audio (ditranskrip).
+- **Image generator** dengan pilihan model (FLUX, Phoenix, Lucid, SDXL).
+- **Riwayat:** cari, sematkan, ganti nama, export JSON/Markdown/HTML. Prompt tersimpan, perintah `/`, menu cepat Ctrl+K.
+- **Tema:** Gelap, Terang, Cyberpunk, Studio (emas).
 
-The project is designed with a simple and accessible web-based experience.
+## Backend (Cloudflare Workers, terpisah dari repo ini)
+- **Worker chat** (`chatEndpoint` di `config.js`): `POST /api/chat`, verifikasi Turnstile, memanggil Workers AI.
+- **Worker media** (`imageEndpoint`): `POST /api/image` dan `POST /api/transcribe`.
+- Butuh binding Workers AI bernama `AI` dan variabel `ALLOWED_ORIGIN` berisi `https://ryonk.pages.dev`.
+- Jangan menaruh secret di `config.js`; file ini dikirim ke browser.
 
-## 🚀 Features
+## Deploy
+Push ke cabang `main`. Cloudflare Pages menayangkan otomatis. Setelah update, buka dengan Ctrl+Shift+R.
 
-- Modern AI assistant interface
-- Configurable AI provider settings
-- Interactive user interface
-- Lightweight HTML, CSS, and JavaScript architecture
-- GitHub Pages deployment support
-
-## 🛠️ Technologies
-
-- HTML5 — Website structure
-- CSS3 — Styling and layout
-- JavaScript — Application logic
-- GitHub Pages — Website hosting
-
-## 📁 Project Structure
-
-```text
-ryonk/
-├── index.html
-├── config.js
-└── README.md
-```
-
-## ⚙️ Installation
-
-1. Clone this repository:
-
-```bash
-git clone https://github.com/Rnk-spy/ryonk.git
-```
-
-2. Open the project folder.
-3. Open `index.html` in your browser.
-
-## 🌍 Deployment
-
-This project uses GitHub Pages.
-
-To deploy:
-
-1. Open repository Settings.
-2. Navigate to Pages.
-3. Select **Deploy from a branch**.
-4. Choose branch `main`.
-5. Select folder `/(root)`.
-6. Save your settings.
-
-Your website will be available at:
-
-https://rnk-spy.github.io/ryonk/
-
-## 🔧 AI Configuration
-
-RYONK includes a configurable AI setup.
-
-AI functionality requires a valid provider configuration. Without it, the application may operate in DEMO mode.
-
-**Note:** Never publish private API keys or credentials in a public repository.
-
-## 📌 Project Status
-
-**Development in Progress**
-
-RYONK is an evolving project. Features and integrations may change as development continues.
-
-## 👨‍💻 Developer
-
-**Rnk-spy**
-
-GitHub: https://github.com/Rnk-spy
-
----
-
-*RYONK — Intelligence Meets Creativity.*
+## Batasan
+- Memakai jatah gratis Workers AI (10.000 Neurons per hari, dibagi semua model dan gambar).
+- Satu pesan maksimal sekitar 8.000 karakter; file panjang dipotong. PDF dan Word belum dibaca.

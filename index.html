@@ -4,6 +4,7 @@
 <title>RYONK · AI Workspace</title>
 <meta name="description" content="RYONK. Intelligence meets creativity.">
 <meta name="theme-color" content="#0a0618">
+<link rel="manifest" href="manifest.webmanifest">
 <link id="fav" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='bg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%231e1040'/%3E%3Cstop offset='100%25' stop-color='%230b102c'/%3E%3C/linearGradient%3E%3CradialGradient id='orb' cx='32%25' cy='28%25' r='72%25'%3E%3Cstop offset='0%25' stop-color='%23e9d5ff'/%3E%3Cstop offset='45%25' stop-color='%237c3aed'/%3E%3Cstop offset='100%25' stop-color='%231e40af'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23bg)'/%3E%3Ccircle cx='32' cy='32' r='20' fill='url(%23orb)'/%3E%3Ccircle cx='25' cy='29' r='3.2' fill='%2312092b'/%3E%3Ccircle cx='39' cy='29' r='3.2' fill='%2312092b'/%3E%3Ccircle cx='24' cy='27.8' r='1.1' fill='%23fff'/%3E%3Ccircle cx='38' cy='27.8' r='1.1' fill='%23fff'/%3E%3Cpath d='M26 38q6 5.5 12 0' fill='none' stroke='%2312092b' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M51 9l1.8 4.2L57 15l-4.2 1.8L51 21l-1.8-4.2L45 15l4.2-1.8z' fill='%23e0e7ff'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@800&display=swap" rel="stylesheet">
 <style>
@@ -170,6 +171,8 @@ textarea{flex:1;min-height:40px;max-height:180px;resize:none;border:0;background
 [data-theme=cyber] .brand,[data-theme=cyber] .welcome h1{text-shadow:0 0 18px rgba(0,240,255,.55)}
 [data-theme=cyber] .chip:hover,[data-theme=cyber] .acard:hover{border-color:var(--a);box-shadow:0 0 16px rgba(0,240,255,.3)}
 [data-theme=cyber] .hk{color:#ff7ae8}[data-theme=cyber] .hs{color:#7dfcb0}[data-theme=cyber] .hn{color:#ffe27a}[data-theme=cyber] .ht{color:#6fe9ff}
+@media(min-width:901px){.brand{font-size:0}}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}textarea:focus-visible,input:focus-visible{outline:0}
 #toast{position:fixed;left:50%;bottom:104px;transform:translate(-50%,16px);padding:10px 16px;border-radius:12px;background:var(--surf2);border:1px solid var(--line);opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
@@ -182,7 +185,7 @@ textarea{flex:1;min-height:40px;max-height:180px;resize:none;border:0;background
 <button type="button" id="toBottom" hidden>↓ Ke bawah</button>
 <div class="files" id="files" hidden></div>
 <form class="comp" id="form"><button type="button" class="ib" id="att" aria-label="Lampirkan file" title="Lampirkan file (atau Ctrl+V / drag & drop)"><svg class="ic" viewBox="0 0 24 24"><path d="M21 11l-9 9a5 5 0 0 1-7-7l9-9a3 3 0 0 1 4 4l-9 9a1 1 0 0 1-2-2l8-8"/></svg></button><input type="file" id="file" multiple hidden>
-<textarea id="in" rows="1" placeholder="Tulis pesan atau paste screenshot (Ctrl+V)..." aria-label="Pesan"></textarea>
+<textarea id="in" rows="1" placeholder="Tulis pesan atau paste gambar..." aria-label="Pesan"></textarea>
 <button type="button" class="ib" id="mic" aria-label="Bicara"><svg class="ic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
 <button type="button" class="ib" id="stop" hidden aria-label="Hentikan"><svg class="ic" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
 <button class="send" id="send" aria-label="Kirim"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form>
@@ -418,6 +421,9 @@ function renderHome(){var h=$('#homeView');h.textContent='';
  w.onclick=function(e){var b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;var k=b.getAttribute('data-go');if(k==='ryonkweb'){window.open('https://ryonkweb.ryonk.workers.dev/','_blank','noopener');return}if(GO[k])GO[k]()}}
 $('#goHome').onclick=function(){setView('home')};$('#goChat').onclick=function(){setView('chat')};$('#hMenu').onclick=function(){openL(true)};
 $('#goFiles').onclick=function(){itab='preview';openR();openL(false)};$('#goAnalysis').onclick=function(){openL(false);GO.ana()};
+var AUD=/\.(mp3|wav|m4a|ogg|oga|webm|flac|aac)$/i;
+function transcribe(f){if(f.size>5*1024*1024){toast(f.name+' terlalu besar (maks 5 MB).');return}var api=C.api.imageEndpoint||'';if(!api){toast('Transkripsi audio belum tersedia.');return}var u=api.replace(/\/api\/image\/?$/,'/api/transcribe');toast('Mentranskrip '+f.name+'...');var rd=new FileReader();
+ rd.onload=function(){var b64=String(rd.result).split(',')[1]||'';fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({audio:b64})}).then(function(x){if(!x.ok)return x.json().catch(function(){return {}}).then(function(j){throw new Error(j.error||('HTTP '+x.status))});return x.json()}).then(function(j){files.push({name:'transkrip-'+f.name.replace(/\.[^.]+$/,'')+'.txt',text:j.text});fl();toast('Transkrip siap dikirim ke AI.')}).catch(function(e){toast('Transkripsi gagal: '+e.message)})};rd.readAsDataURL(f)}
 /* Inspector */
 function latestHtmlFromChat(){var c=cur();if(!c)return null;for(var i=c.messages.length-1;i>=0;i--){var m=c.messages[i];if(m.role==='assistant'&&!m.note){var mt=String(m.content||'').match(/```(?:html|svg)\s*\n([\s\S]*?)```/i);if(mt)return mt[1]}}return null}
 function openHtmlTab(html){var page='<!doctype html><meta charset="utf-8"><title>Preview RYONK</title><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts allow-forms allow-modals" srcdoc="'+esc(html)+'"></iframe>';var u=URL.createObjectURL(new Blob([page],{type:'text/html'}));window.open(u,'_blank','noopener')}
@@ -555,6 +561,7 @@ function compressImg(file,cb){
  img.src=u;
 }
 function addFiles(list){[].forEach.call(list,function(f){if(!f)return;if(f.type&&f.type.indexOf('image/')===0){if(files.filter(function(x){return x.img}).length>=3){toast('Maksimal 3 gambar per pesan.');return}var nm=imgName(f);compressImg(f,function(err,data,u){if(err||!data){toast('Gagal memproses gambar '+nm+'.');return}sessionImgs[nm]=u;sessionData[nm]=data;files.push({name:nm,img:u});prev={img:u};itab='preview';toast('Gambar siap dikirim ke AI.');fl();if($('#app').classList.contains('openR'))insp()});return}
+ if(f.type.indexOf('audio/')===0||AUD.test(f.name)){transcribe(f);return}
  if(f.size>300000){toast(f.name+' terlalu besar (maks 300 KB).');return}
  if(!(f.type.indexOf('text/')===0||/\.(txt|md|csv|json|js|ts|tsx|jsx|html|css|py|java|kt|lua|xml|yml|yaml|log|sql|sh|go|rs|php)$/i.test(f.name))){toast('Tipe file '+f.name+' belum didukung.');return}
  var r=new FileReader();r.onload=function(){var txt=String(r.result);files.push({name:f.name,text:txt});fl();if(/\.(html?|svg|css|js|md|csv|json)$/i.test(f.name)){var cc=ensureConv();cc.userFiles=cc.userFiles||{};cc.userFiles[f.name]=txt;save()}if(/\.(html?|svg)$/i.test(f.name)){prev={html:/\.svg$/i.test(f.name)?'<body style="margin:0;display:grid;place-items:center;min-height:100vh">'+txt+'</body>':txt,name:f.name};itab='preview';openR();toast(f.name+' langsung ditampilkan di Preview!')}else toast(f.name+' siap dianalisis.')};r.readAsText(f)})}
@@ -580,15 +587,15 @@ var TOOLS={
  pg:function(){var tp=el('input');tp.placeholder='contoh: strategi konten Instagram';var g=opts(['Menulis','Coding','Analisis','Gambar']),n=opts(['Profesional','Santai','Teknis','Kreatif']),o=el('textarea');o.readOnly=true;o.placeholder='Hasil prompt muncul di sini';
   function gen(){var T=tp.value.trim();if(!T){toast('Isi topik dulu');return}o.value='Peranmu: ahli di bidang '+g.value.toLowerCase()+'.\nTugas: bantu saya mengenai "'+T+'".\nGaya bahasa: '+n.value.toLowerCase()+'.\nFormat: jawaban terstruktur, mulai dari ringkasan, lalu langkah atau poin utama, tutup dengan satu saran lanjutan.\nJika ada informasi yang kurang, tanyakan dulu sebelum menjawab.'}
   modal('Prompt generator','Menyusun prompt dari template lokal. Bukan AI, tidak ada data yang dikirim.',[fld('Topik',tp),fld('Tujuan',g),fld('Gaya',n),o],[{t:'Tutup'},{t:'Salin',f:function(){o.value?copy(o.value):toast('Susun dulu')}},{t:'Pakai di chat',f:function(x){if(!o.value){toast('Susun dulu');return}$('#in').value=o.value;fit();x();$('#in').focus()}},{t:'Susun',pr:1,f:gen}])},
- img:function(){var p=el('textarea'),z=opts(['1024x1024','1024x768','768x1024']),o=el('div','out');var api=C.api.imageEndpoint||(C.api.chatEndpoint?C.api.chatEndpoint.replace(/\/api\/chat\/?$/,'/api/image'):'');
+ img:function(){var p=el('textarea'),z=opts(['1024x1024','1024x768','768x1024']),mm=el('select'),o=el('div','out');[['auto','Otomatis (FLUX schnell, cepat dan irit)'],['klein','FLUX.2 klein (lebih bagus)'],['phoenix','Phoenix 1.0 (taat prompt, boros jatah)'],['lucid','Lucid Origin (detail, boros jatah)'],['sdxl','SDXL Lightning (alternatif)']].forEach(function(x){var op=el('option',null,x[1]);op.value=x[0];mm.appendChild(op)});var api=C.api.imageEndpoint||(C.api.chatEndpoint?C.api.chatEndpoint.replace(/\/api\/chat\/?$/,'/api/image'):'');
   function go2(){var q0=p.value.trim();if(!q0){toast('Tulis prompt gambar');return}o.textContent='';o.appendChild(el('div','skel'));var wh=z.value.split('x');
    var q=/logo|ikon|icon|emblem|maskot|mascot/i.test(q0)?q0+', minimalist vector logo design, flat colors, simple shapes, centered on a plain background, no people, no photo, no text':q0;
    function show(u,src){var i=new Image();i.alt='Hasil gambar';i.onload=function(){o.textContent='';o.appendChild(i);o.appendChild(el('div','mut','Sumber: '+src));var b=el('button',null,'Lihat di Inspector');b.type='button';b.className='nv';b.onclick=function(){prev={img:u};itab='preview';openR()};o.appendChild(b)};i.onerror=function(){o.textContent='Gagal membuat gambar. Coba prompt lain atau coba lagi nanti.'};i.src=u}
    function fallback(){show('https://image.pollinations.ai/prompt/'+encodeURIComponent(q)+'?model=flux&width='+wh[0]+'&height='+wh[1]+'&nologo=true&seed='+Math.floor(Math.random()*1e6),'Pollinations (layanan pihak ketiga, hasil bisa tidak sesuai prompt)')}
    function fail(e){o.textContent='';o.appendChild(el('div','mut','Generator gambar di Worker gagal ('+(e&&e.message||'error')+').'));var fb=el('button',null,'Coba layanan cadangan (Pollinations)');fb.type='button';fb.className='nv';fb.onclick=function(){o.textContent='';o.appendChild(el('div','skel'));fallback()};o.appendChild(fb)}
-   if(api)fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,size:z.value})}).then(function(r){if(!r.ok)return r.json().catch(function(){return {}}).then(function(j){throw new Error('HTTP '+r.status+(j.detail?': '+String(j.detail).slice(0,150):''))});return r.json()}).then(function(j){if(j.url||j.b64)show(j.url||('data:image/jpeg;base64,'+j.b64),'Cloudflare Workers AI');else throw new Error('respons kosong')}).catch(fail);
+   if(api)fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:q,size:z.value,model:mm.value})}).then(function(r){if(!r.ok)return r.json().catch(function(){return {}}).then(function(j){throw new Error('HTTP '+r.status+(j.detail?': '+String(j.detail).slice(0,150):''))});return r.json()}).then(function(j){if(j.url||j.b64)show(j.url||('data:image/jpeg;base64,'+j.b64),'Cloudflare Workers AI'+(j.model?' · '+String(j.model).split('/').pop():'')+(j.fallback?' (model pilihan gagal, dipakai cadangan)':''));else throw new Error('respons kosong')}).catch(fail);
    else fallback()}
-  modal('Image generator',api?'Utama: Cloudflare Workers AI. Kalau gagal, kamu yang memilih memakai layanan cadangan.':'Memakai layanan gratis pihak ketiga (Pollinations).',[fld('Prompt',p),fld('Ukuran',z),o],[{t:'Tutup'},{t:'Generate',pr:1,f:go2}])},
+  modal('Image generator',api?'Utama: Cloudflare Workers AI. Kalau gagal, kamu yang memilih memakai layanan cadangan.':'Memakai layanan gratis pihak ketiga (Pollinations).',[fld('Prompt',p),fld('Ukuran',z),fld('Model gambar',mm),o],[{t:'Tutup'},{t:'Generate',pr:1,f:go2}])},
  set:function(){var n=el('input');n.maxLength=30;n.value=S.name;n.placeholder='Nama panggilan';var t=el('select');[['dark','Gelap'],['light','Terang'],['cyber','Cyberpunk (neon)'],['amber','Studio (emas)']].forEach(function(x){var o=el('option',null,x[1]);o.value=x[0];t.appendChild(o)});t.value=S.theme;
   var st=el('select');[['','Normal'],['santai','Santai'],['formal','Formal'],['ringkas','Ringkas'],['detail','Detail']].forEach(function(x){var o=el('option',null,x[1]);o.value=x[0];st.appendChild(o)});st.value=S.style||'';
   var fs=el('select');[[14,'Kecil'],[15,'Normal'],[17,'Besar'],[19,'Sangat besar']].forEach(function(x){var o=el('option',null,x[1]);o.value=x[0];fs.appendChild(o)});fs.value=String(S.fs||15);
@@ -633,4 +640,5 @@ function openCmd(){
 $('#cmdBtn').onclick=openCmd;
 document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openCmd()}else if(e.altKey&&e.key.toLowerCase()==='n'){e.preventDefault();$('#new').click()}else if(e.key==='/'&&!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'')&&!$('.md')){e.preventDefault();$('#in').focus()}else if(e.key==='Escape'){sp.classList.remove('on');$('#app').classList.remove('openL','openR');var m=$('.md');if(m)m.remove()}});
 render();setView('home');})();
-</script></body></html>
+</script><script>if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+</body></html>
